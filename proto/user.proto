@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package pb;
+
+option go_package = "internal/proto/pb";
+
+// User 服务定义
+service UserService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  rpc Follow(FollowRequest) returns (FollowResponse);
+  rpc Unfollow(UnfollowRequest) returns (UnfollowResponse);
+}
+
+message RegisterRequest {
+  string username = 1;
+  string email = 2;
+  string password = 3;
+}
+
+message RegisterResponse {
+  bool success = 1;
+  string message = 2;
+  uint64 user_id = 3;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  bool success = 1;
+  string message = 2;
+  string token = 3;
+  uint64 user_id = 4;
+}
+
+message GetUserRequest {
+  uint64 user_id = 1;
+}
+
+message GetUserResponse {
+  uint64 id = 1;
+  string username = 2;
+  string email = 3;
+  string avatar = 4;
+  string biography = 5;
+  int64 follow_count = 6;
+  int64 follower_count = 7;
+}
+
+message UpdateProfileRequest {
+  uint64 user_id = 1;
+  string username = 2;
+  string avatar = 3;
+  string biography = 4;
+}
+
+message UpdateProfileResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message FollowRequest {
+  uint64 user_id = 1;
+  uint64 target_id = 2;
+}
+
+message FollowResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message UnfollowRequest {
+  uint64 user_id = 1;
+  uint64 target_id = 2;
+}
+
+message UnfollowResponse {
+  bool success = 1;
+  string message = 2;
+}

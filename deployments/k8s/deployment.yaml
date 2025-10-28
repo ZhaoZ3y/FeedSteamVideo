@@ -1,0 +1,313 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: feedvideo
+
+---
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: feedvideo-config
+  namespace: feedvideo
+data:
+  config.yaml: |
+    server:
+      port: 8080
+      addr: "0.0.0.0"
+      read_timeout: 10
+      write_timeout: 10
+
+    database:
+      driver: "mysql"
+      dsn: "root:password@tcp(mysql:3306)/feedvideo?charset=utf8mb4&parseTime=True&loc=Local"
+      max_open_conns: 25
+      max_idle_conns: 5
+      conn_max_lifetime: 5
+
+    redis:
+      addr: "redis"
+      port: 6379
+      password: ""
+      db: 0
+
+    mongodb:
+      uri: "mongodb://mongodb:27017"
+      database: "feedvideo"
+
+    nsq:
+      lookupad_addrs:
+        - "nsqlookupd:4161"
+      nsqd_addrs:
+        - "nsqd:4150"
+
+    elasticsearch:
+      addresses:
+        - "http://elasticsearch:9200"
+      username: ""
+      password: ""
+
+    logger:
+      level: "info"
+      format: "json"
+      output: "stdout"
+
+    jwt:
+      secret: "your-secret-key-change-in-production"
+      expiration_seconds: 3600
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user-service
+  namespace: feedvideo
+  labels:
+    app: user-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: user-service
+  template:
+    metadata:
+      labels:
+        app: user-service
+    spec:
+      containers:
+      - name: user-service
+        image: feedvideo/user-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: CONFIG_PATH
+          value: /etc/feedvideo/config.yaml
+        volumeMounts:
+        - name: config
+          mountPath: /etc/feedvideo
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: feedvideo-config
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: user-service
+  namespace: feedvideo
+  labels:
+    app: user-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+  selector:
+    app: user-service
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: video-service
+  namespace: feedvideo
+  labels:
+    app: video-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: video-service
+  template:
+    metadata:
+      labels:
+        app: video-service
+    spec:
+      containers:
+      - name: video-service
+        image: feedvideo/video-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: CONFIG_PATH
+          value: /etc/feedvideo/config.yaml
+        volumeMounts:
+        - name: config
+          mountPath: /etc/feedvideo
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: feedvideo-config
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: video-service
+  namespace: feedvideo
+  labels:
+    app: video-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+  selector:
+    app: video-service
+
+---
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: feed-service
+  namespace: feedvideo
+  labels:
+    app: feed-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: feed-service
+  template:
+    metadata:
+      labels:
+        app: feed-service
+    spec:
+      containers:
+      - name: feed-service
+        image: feedvideo/feed-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: CONFIG_PATH
+          value: /etc/feedvideo/config.yaml
+        volumeMounts:
+        - name: config
+          mountPath: /etc/feedvideo
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: config
+        configMap:
+          name: feedvideo-config
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-service
+  namespace: feedvideo
+  labels:
+    app: feed-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8080
+    targetPort: 8080
+    protocol: TCP
+  selector:
+    app: feed-service
+
+---
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: feedvideo-ingress
+  namespace: feedvideo
+spec:
+  rules:
+  - host: api.feedvideo.local
+    http:
+      paths:
+      - path: /api/v1/users
+        pathType: Prefix
+        backend:
+          service:
+            name: user-service
+            port:
+              number: 8080
+      - path: /api/v1/videos
+        pathType: Prefix
+        backend:
+          service:
+            name: video-service
+            port:
+              number: 8080
+      - path: /api/v1/feed
+        pathType: Prefix
+        backend:
+          service:
+            name: feed-service
+            port:
+              number: 8080
